@@ -6,6 +6,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const openapiDocument = require('./swagger');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const requireDb = require('./middleware/requireDb');
 const authRoutes = require('./routes/authRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
 
@@ -24,14 +25,23 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ success: true, message: 'DeskFlow API is running.' });
 });
 
-// Readiness: only ready for traffic once MongoDB is connected (readyState 1).
-app.get('/api/ready', (req, res) => {
-  const ready = mongoose.connection.readyState === 1;
+// Readiness: only ready once MongoDB is connected AND answers a ping. The ping also
+// counts as database activity, which helps keep free-tier clusters from going idle.
+app.get('/api/ready', async (req, res) => {
+  let ready = false;
+  if (mongoose.connection.readyState === 1) {
+    try {
+      await mongoose.connection.db.admin().ping();
+      ready = true;
+    } catch (err) {
+      ready = false;
+    }
+  }
   res.status(ready ? 200 : 503).json({ success: ready, database: ready ? 'connected' : 'unavailable' });
 });
 
-app.use('/api/auth', authRoutes);
-app.use('/api/tickets', ticketRoutes);
+app.use('/api/auth', requireDb, authRoutes);
+app.use('/api/tickets', requireDb, ticketRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
