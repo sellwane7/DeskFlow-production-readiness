@@ -42,7 +42,12 @@ const Login = () => {
       const { user, token } = res.data;
       signIn(user, token);
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      setError(
+        err.response?.data?.message ||
+          (err.response
+            ? 'Login failed. Please try again.'
+            : "Can't reach the server. It may be waking up, please try again in a minute.")
+      );
     } finally {
       setLoading(false);
     }
